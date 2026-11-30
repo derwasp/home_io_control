@@ -597,6 +597,20 @@ TEST(OneWayCommands, VeluxHeldUpEndsWithStopAndDoublePressKeepsTwoSequences) {
   }
 }
 
+TEST(OneWayCommands, VeluxHoldSendsStopOnReleaseForDownAndUpButNotOnTap) {
+  const auto *capture = corpus_test::capture_by_id("velux_3ur_b01_oneway_hold_and_tap_down_up_sx1262");
+  ASSERT_NE(capture, nullptr);
+  const char *expected_intents[] = {"CLOSE", "STOP", "CLOSE", "OPEN", "STOP", "OPEN"};
+  ASSERT_EQ(capture->frame_count, 6);
+  for (int i = 0; i < 6; i++) {
+    const OneWayFrameInfo info = decode_1w_frame(corpus_test::parse_capture_frame(capture->frames[i]));
+    EXPECT_TRUE(info.has_intent) << "frame " << i;
+    EXPECT_STREQ(info.intent, expected_intents[i]) << "frame " << i;
+    EXPECT_TRUE(info.has_sequence) << "frame " << i;
+    EXPECT_EQ(info.sequence, 0x0174 + i) << "frame " << i;
+  }
+}
+
 TEST(OneWayCommands, OtherWritePrivateFramesStayWithoutIntent) {
   const auto *somfy = corpus_test::capture_by_id("unidentified_1w_remote_oneway_write_private_sx1262");
   ASSERT_NE(somfy, nullptr);
