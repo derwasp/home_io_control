@@ -547,6 +547,50 @@ TEST(OneWayCommands, FavoriteButtonCaptureIsWritePrivateNotExecute) {
                                    "alone as POS_FAVORITE";
 }
 
+TEST(OneWayCommands, VeluxPrivateOpenDecodesAsOpenWithItsSequence) {
+  // tests/corpus/captures/oneway/velux_3ur_b01_oneway_up_write_private_sx1262.yaml: a VELUX
+  // 3UR B01 sends UP as a WRITE_PRIVATE with the parameter block 01 0E 03. It must decode the way
+  // an EXECUTE OPEN does, and each press keeps its own rolling sequence for the duplicate filter.
+  const auto *capture = corpus_test::capture_by_id("velux_3ur_b01_oneway_up_write_private_sx1262");
+  ASSERT_NE(capture, nullptr);
+  ASSERT_EQ(capture->frame_count, 3);
+  const uint16_t expected_sequences[] = {0x0157, 0x0158, 0x0159};
+  for (int i = 0; i < 3; i++) {
+    const IoFrame frame = corpus_test::parse_capture_frame(capture->frames[i]);
+    ASSERT_EQ(frame.cmd, CMD_WRITE_PRIVATE);
+    const OneWayFrameInfo info = decode_1w_frame(frame);
+    EXPECT_TRUE(info.has_intent);
+    EXPECT_STREQ(info.intent, "OPEN");
+    EXPECT_EQ(info.originator, ORIGINATOR_USER_REMOTE);
+    EXPECT_EQ(info.acei_level, ACEI_LEVEL_USER_DEFAULT);
+    EXPECT_EQ(info.main0, 0);
+    EXPECT_EQ(info.main1, 0);
+    EXPECT_TRUE(info.has_sequence);
+    EXPECT_EQ(info.sequence, expected_sequences[i]);
+  }
+}
+
+TEST(OneWayCommands, OtherWritePrivateFramesStayWithoutIntent) {
+  // Only the exact VELUX parameter block counts: the Somfy start-of-gesture and favourite frames
+  // (issue #156) and a VELUX-like block with one byte changed or one byte longer stay undecoded.
+  const auto *somfy = corpus_test::capture_by_id("unidentified_1w_remote_oneway_write_private_sx1262");
+  ASSERT_NE(somfy, nullptr);
+  for (int i = 0; i < somfy->frame_count; i++) {
+    const IoFrame frame = corpus_test::parse_capture_frame(somfy->frames[i]);
+    EXPECT_FALSE(decode_1w_frame(frame).has_intent) << "frame " << i;
+  }
+
+  const auto *velux = corpus_test::capture_by_id("velux_3ur_b01_oneway_up_write_private_sx1262");
+  ASSERT_NE(velux, nullptr);
+  IoFrame changed = corpus_test::parse_capture_frame(velux->frames[0]);
+  changed.data[2] = 0x04;
+  EXPECT_FALSE(decode_1w_frame(changed).has_intent);
+
+  IoFrame longer = corpus_test::parse_capture_frame(velux->frames[0]);
+  longer.data_len++;
+  EXPECT_FALSE(decode_1w_frame(longer).has_intent);
+}
+
 // ========================================================================================
 // Rejection
 // ========================================================================================
