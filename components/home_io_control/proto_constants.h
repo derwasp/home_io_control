@@ -1004,6 +1004,17 @@ const char *acei_level_name(uint8_t level);
 /// the sender put in front.
 static constexpr uint8_t ONEWAY_SEQUENCE_SIZE = 2;
 
+/// @name 1W VELUX private open
+/// A VELUX 3UR B01 WW remote (type 860963) sends its UP button as a 1W CMD_WRITE_PRIVATE to all
+/// devices with the parameter block `01 0E 03` (originator user remote, then `0E 03`), followed by the
+/// rolling sequence and the MAC. Its DOWN and STOP buttons send ordinary EXECUTE CLOSE and STOP frames
+/// from the same node, and the sequence advances by one per press across all three buttons.
+/// See tests/corpus/captures/oneway/velux_3ur_b01_oneway_up_write_private_sx1262.yaml.
+///@{
+static constexpr uint8_t ONEWAY_VELUX_PRIVATE_OPEN_PARAMS[] = {ORIGINATOR_USER_REMOTE, 0x0E, 0x03};
+static constexpr uint8_t ONEWAY_VELUX_PRIVATE_OPEN_PARAMS_SIZE = sizeof(ONEWAY_VELUX_PRIVATE_OPEN_PARAMS);
+///@}
+
 /// @name 1W auto/manual (A/M) switch report
 /// A Somfy Smoove 1 A/M io wall switch reports a flip of its A/M slider as a 1W EXECUTE STOP to all
 /// devices whose ACEI carries service type 3 and whose parameter block ends in a 3-byte trailer
