@@ -401,8 +401,6 @@ static void decode_1w_mode_switch(const IoFrame &frame, OneWayFrameInfo &info) {
   }
 }
 
-/// True for the VELUX 3UR B01 UP press: a 1W WRITE_PRIVATE whose whole parameter block is
-/// ONEWAY_VELUX_PRIVATE_OPEN_PARAMS, followed by exactly the rolling sequence and the MAC.
 static bool is_velux_private_open(const IoFrame &frame) {
   constexpr uint8_t trailer = ONEWAY_SEQUENCE_SIZE + HMAC_SIZE;
   return frame.cmd == CMD_WRITE_PRIVATE && frame.data_len == ONEWAY_VELUX_PRIVATE_OPEN_PARAMS_SIZE + trailer &&
@@ -428,10 +426,7 @@ OneWayFrameInfo decode_1w_frame(const IoFrame &frame) {
     info.main1 = frame.data[3];
     decode_1w_main_intent(frame.data[2], frame.data[3], info.intent, sizeof(info.intent));
   } else if (is_velux_private_open(frame)) {
-    // The VELUX private open carries no ACEI or main parameter, so it is read as the main
-    // parameter an EXECUTE OPEN would carry (position 0 %), which keeps the event, the duplicate
-    // filter and linked-remote handling on their EXECUTE paths. The level is the remote default,
-    // the one the same remote's EXECUTE CLOSE and STOP carry, rather than 0 (protection_human).
+    // No ACEI or main parameter on the wire: decode it as the EXECUTE OPEN this remote would send.
     info.has_intent = true;
     info.originator = frame.data[0];
     info.acei_level = ACEI_LEVEL_USER_DEFAULT;

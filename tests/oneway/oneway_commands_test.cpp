@@ -548,9 +548,6 @@ TEST(OneWayCommands, FavoriteButtonCaptureIsWritePrivateNotExecute) {
 }
 
 TEST(OneWayCommands, VeluxPrivateOpenDecodesAsOpenWithItsSequence) {
-  // tests/corpus/captures/oneway/velux_3ur_b01_oneway_up_write_private_sx1262.yaml: a VELUX
-  // 3UR B01 sends UP as a WRITE_PRIVATE with the parameter block 01 0E 03. It must decode the way
-  // an EXECUTE OPEN does, and each press keeps its own rolling sequence for the duplicate filter.
   const auto *capture = corpus_test::capture_by_id("velux_3ur_b01_oneway_up_write_private_sx1262");
   ASSERT_NE(capture, nullptr);
   ASSERT_EQ(capture->frame_count, 3);
@@ -570,9 +567,37 @@ TEST(OneWayCommands, VeluxPrivateOpenDecodesAsOpenWithItsSequence) {
   }
 }
 
+TEST(OneWayCommands, VeluxMixedPressesDecodeInOrderWithOneSequenceEach) {
+  const auto *capture = corpus_test::capture_by_id("velux_3ur_b01_oneway_mixed_presses_sx1262");
+  ASSERT_NE(capture, nullptr);
+  const char *expected_intents[] = {"CLOSE", "STOP", "OPEN", "STOP", "OPEN", "CLOSE", "OPEN", "STOP", "OPEN"};
+  ASSERT_EQ(capture->frame_count, 9);
+  for (int i = 0; i < 9; i++) {
+    const OneWayFrameInfo info = decode_1w_frame(corpus_test::parse_capture_frame(capture->frames[i]));
+    EXPECT_TRUE(info.has_intent) << "frame " << i;
+    EXPECT_STREQ(info.intent, expected_intents[i]) << "frame " << i;
+    EXPECT_EQ(info.originator, ORIGINATOR_USER_REMOTE) << "frame " << i;
+    EXPECT_EQ(info.acei_level, ACEI_LEVEL_USER_DEFAULT) << "frame " << i;
+    EXPECT_TRUE(info.has_sequence) << "frame " << i;
+    EXPECT_EQ(info.sequence, 0x0166 + i) << "frame " << i;
+  }
+}
+
+TEST(OneWayCommands, VeluxHeldUpEndsWithStopAndDoublePressKeepsTwoSequences) {
+  const auto *capture = corpus_test::capture_by_id("velux_3ur_b01_oneway_hold_and_double_up_sx1262");
+  ASSERT_NE(capture, nullptr);
+  const char *expected_intents[] = {"OPEN", "STOP", "OPEN", "OPEN", "STOP"};
+  ASSERT_EQ(capture->frame_count, 5);
+  for (int i = 0; i < 5; i++) {
+    const OneWayFrameInfo info = decode_1w_frame(corpus_test::parse_capture_frame(capture->frames[i]));
+    EXPECT_TRUE(info.has_intent) << "frame " << i;
+    EXPECT_STREQ(info.intent, expected_intents[i]) << "frame " << i;
+    EXPECT_TRUE(info.has_sequence) << "frame " << i;
+    EXPECT_EQ(info.sequence, 0x016F + i) << "frame " << i;
+  }
+}
+
 TEST(OneWayCommands, OtherWritePrivateFramesStayWithoutIntent) {
-  // Only the exact VELUX parameter block counts: the Somfy start-of-gesture and favourite frames
-  // (issue #156) and a VELUX-like block with one byte changed or one byte longer stay undecoded.
   const auto *somfy = corpus_test::capture_by_id("unidentified_1w_remote_oneway_write_private_sx1262");
   ASSERT_NE(somfy, nullptr);
   for (int i = 0; i < somfy->frame_count; i++) {
